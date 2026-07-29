@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Scroll Video Demo</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <style>
+      .demo-topbar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 2147483647;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        padding: 28px 6vw;
+        color: #fff;
+        background: linear-gradient(180deg, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.22) 62%, rgba(0, 0, 0, 0));
+        font: 800 13px/1 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+        letter-spacing: 0;
+        pointer-events: none;
+        text-shadow: 0 1px 16px rgba(0, 0, 0, 0.72);
+      }
+
+      .demo-topbar a {
+        color: inherit;
+        text-decoration: none;
+        pointer-events: auto;
+      }
+
+      .demo-topbar nav,
+      .demo-nav {
+        display: flex;
+        align-items: center;
+        gap: 28px;
+      }
+
+      .demo-topbar .brand {
+        display: flex;
+        gap: 4px;
+      }
+
+      .demo-topbar .nav-group {
+        position: relative;
+        pointer-events: auto;
+      }
+
+      .demo-topbar .nav-label {
+        cursor: default;
+      }
+
+      .demo-topbar .nav-dropdown {
+        position: absolute;
+        top: calc(100% + 16px);
+        left: 50%;
+        display: grid;
+        min-width: 320px;
+        padding: 18px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 14px;
+        background: rgba(0, 0, 0, 0.72);
+        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.24);
+        opacity: 0;
+        pointer-events: none;
+        transform: translate(-50%, 8px);
+        transition: opacity 0.18s ease, transform 0.18s ease;
+      }
+
+      .demo-topbar .nav-group:hover .nav-dropdown,
+      .demo-topbar .nav-group:focus-within .nav-dropdown {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translate(-50%, 0);
+      }
+
+      .demo-topbar .nav-dropdown a {
+        padding: 10px 12px;
+        white-space: nowrap;
+      }
+
+      .demo-topbar .nav-dropdown a:hover {
+        color: #05fa05;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="demo-topbar">
+      <a class="brand" href="../../index.html#top" aria-label="The Space of Tashi Lee home"><span>The Space</span><span>of Tashi Lee</span></a>
+      <nav class="demo-nav" aria-label="Site navigation">
+        <a href="../../index.html#top">Home</a>
+        <div class="nav-group">
+          <span class="nav-label" aria-haspopup="true">16 ~ 21 [ Projects+ ]</span>
+          <div class="nav-dropdown"><a href="../vivo-originos/index.html">vivo OriginOS</a><a href="../lihuanghe-2021-portfolio-guide/index.html">李黄河2021~作品集观赏指南</a><a href="../logo-of-tashi-lee/index.html">The Logo of Tashi Lee</a><a href="../tencent-smart-building-platform/index.html">腾讯智慧建筑管理平台</a><a href="../moneybazzar-app-web/index.html">MoneyBazzar App & Web</a><a href="../tencent-smart-building-operation-system/index.html">腾讯智慧建筑运营系统</a><a href="../tencent-weiling-open-platform/index.html">腾讯微瓴开放平台</a><a href="../tencent-weiling-super-management-platform/index.html">腾讯微瓴超级管理平台</a><a href="../chujia/index.html">厨家生活美食咨询App</a></div>
+        </div>
+        <div class="nav-group">
+          <a href="../experimental-wip/index.html">ABBOZZO</a>
+          <div class="nav-dropdown"><a href="../motion-design/index.html">Motion Design</a><a href="../c4d-design/index.html">3D Design</a><a href="../graphic-design/index.html">Graphic Design</a></div>
+        </div>
+        <a href="../tashi-talk/index.html">T a s h i 説</a>
+        <a href="../about/index.html">About Me</a>
+      </nav>
+    </header>
+    <main>
+      <section class="intro">
+        <div class="intro__content">
+          <p class="eyebrow">Scroll Controlled Video</p>
+          <h1>滚动驱动的视频帧 Demo</h1>
+          <p>
+            向下滚动，第二屏会固定在视窗中；滚动距离会控制视频进度，文案层也会跟着节点变化。
+          </p>
+        </div>
+      </section>
+
+      <section class="scroll-scene" id="scrollScene">
+        <div class="sticky-stage">
+          <canvas id="videoCanvas" aria-label="滚动控制视频画面"></canvas>
+          <video id="sourceVideo" src="./video.mp4?v=2" muted playsinline preload="auto"></video>
+
+          <div class="progress" aria-hidden="true">
+            <span id="progressBar"></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="outro">
+        <div>
+          <p class="eyebrow">Handoff</p>
+          <h2>设计交付时：视频 + 节点表 + 文案图层</h2>
+          <p>这个 Demo 展示的是交互原理，不代表最终视觉风格。</p>
+        </div>
+      </section>
+    </main>
+
+    <script src="./script.js"></script>
+  </body>
+</html>
