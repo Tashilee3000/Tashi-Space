@@ -1,39 +1,131 @@
 (() => {
-  const initHeaderLogoSequence = () => {
-    const isLightHeader = document.body.matches(".light-case-page, .tashi-talk-page, .about-fullscreen-page");
+  const initHeaderLogo = () => {
+    const header = document.querySelector(".site-header");
     const brand = document.querySelector(".site-header .brand");
     if (!brand) return;
 
-    const frameCount = 270;
-    const fps = 60;
-    const holdMs = 1500;
+    const color = getComputedStyle(header || brand).color.match(/\d+(\.\d+)?/g)?.map(Number) || [255, 255, 255];
+    const luminance = (color[0] * 0.2126) + (color[1] * 0.7152) + (color[2] * 0.0722);
+    const useDarkLogo = luminance < 150;
     const scriptUrl = new URL(document.currentScript?.src || "site-ui.js", window.location.href);
-    const baseUrl = new URL(`./site-assets/header-logo-${isLightHeader ? "white" : "black"}/`, scriptUrl);
+    const logoUrl = new URL(`./site-assets/header-logo-static/logo-${useDarkLogo ? "black" : "white"}@2x.png`, scriptUrl);
     const logo = document.createElement("img");
-    logo.className = `header-motion-logo header-motion-logo-${isLightHeader ? "light" : "dark"}`;
+    logo.className = `header-motion-logo header-motion-logo-${useDarkLogo ? "dark" : "light"}`;
     logo.alt = "";
     logo.setAttribute("aria-hidden", "true");
-    logo.src = `${baseUrl.href}frame-00000.png`;
+    logo.decoding = "async";
+    logo.src = logoUrl.href;
     brand.prepend(logo);
-
-    let startedAt = performance.now();
-    const sequenceMs = (frameCount / fps) * 1000;
-    const loopMs = sequenceMs + holdMs;
-    const padFrame = (frame) => String(frame).padStart(5, "0");
-
-    const tick = (now) => {
-      const elapsed = (now - startedAt) % loopMs;
-      const frame = elapsed < sequenceMs
-        ? Math.min(frameCount - 1, Math.floor((elapsed / 1000) * fps))
-        : frameCount - 1;
-      logo.src = `${baseUrl.href}frame-${padFrame(frame)}.png`;
-      requestAnimationFrame(tick);
-    };
-
-    requestAnimationFrame(tick);
   };
 
-  initHeaderLogoSequence();
+  initHeaderLogo();
+
+  const initMobileNavigation = () => {
+    const header = document.querySelector(".site-header");
+    const nav = document.querySelector(".site-nav");
+    if (!header || !nav) return;
+
+    const menuButton = document.createElement("button");
+    menuButton.className = "mobile-menu-toggle";
+    menuButton.type = "button";
+    menuButton.setAttribute("aria-label", "Open menu");
+    menuButton.setAttribute("aria-expanded", "false");
+    menuButton.innerHTML = "<span></span><span></span><span></span>";
+    header.insertBefore(menuButton, nav);
+
+    const closeMenu = () => {
+      document.body.classList.remove("mobile-nav-open");
+      menuButton.setAttribute("aria-expanded", "false");
+      menuButton.setAttribute("aria-label", "Open menu");
+    };
+
+    const openMenu = () => {
+      document.body.classList.add("mobile-nav-open");
+      menuButton.setAttribute("aria-expanded", "true");
+      menuButton.setAttribute("aria-label", "Close menu");
+    };
+
+    menuButton.addEventListener("click", () => {
+      if (document.body.classList.contains("mobile-nav-open")) {
+        closeMenu();
+      } else {
+        openMenu();
+      }
+    });
+
+    nav.addEventListener("touchend", (event) => {
+      const link = event.target.closest("a[href]");
+      if (!link) return;
+      event.stopPropagation();
+    }, { capture: true });
+
+    nav.addEventListener("click", (event) => {
+      if (event.target.closest("a")) closeMenu();
+    });
+
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeMenu();
+    });
+
+    window.addEventListener("resize", () => {
+      if (window.innerWidth > 760) closeMenu();
+    }, { passive: true });
+  };
+
+  initMobileNavigation();
+
+  const initMobileTapGuard = () => {
+    const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
+    if (!coarsePointer) return;
+
+    let tapIntent = null;
+
+    const readIntent = (event) => {
+      const elements = document.elementsFromPoint(event.clientX, event.clientY);
+      const anchor = elements.map((element) => element.closest?.("a[href]")).find(Boolean);
+      const workItem = elements.map((element) => element.closest?.(".work-item")).find(Boolean);
+      const card = elements.map((element) => element.closest?.(".case-card")).find(Boolean);
+      const navLink = elements.map((element) => element.closest?.(".site-nav a[href]")).find(Boolean);
+      const stableAnchor = workItem?.querySelector(".cover-link[href], .work-copy a[href]")
+        || card
+        || navLink
+        || anchor;
+
+      tapIntent = stableAnchor?.href ? {
+        href: stableAnchor.href,
+        startedAt: performance.now(),
+        x: event.clientX,
+        y: event.clientY
+      } : null;
+    };
+
+    const useIntent = (event) => {
+      if (!tapIntent) return;
+      const age = performance.now() - tapIntent.startedAt;
+      const dx = Math.abs(event.clientX - tapIntent.x);
+      const dy = Math.abs(event.clientY - tapIntent.y);
+      if (age > 900 || dx > 18 || dy > 18) {
+        tapIntent = null;
+        return;
+      }
+
+      const clickedAnchor = event.target.closest?.("a[href]");
+      if (!clickedAnchor) return;
+
+      const intendedHref = tapIntent.href;
+      tapIntent = null;
+      if (clickedAnchor.href === intendedHref) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      window.location.href = intendedHref;
+    };
+
+    document.addEventListener("pointerdown", readIntent, { capture: true, passive: true });
+    document.addEventListener("click", useIntent, { capture: true });
+  };
+
+  initMobileTapGuard();
 
   const cursorField = document.querySelector(".cursor-field span");
   if (cursorField) {
@@ -498,6 +590,18 @@ void main(void) {
 
   // Local copy editing was removed because copy changes are now committed directly in source files.
 
+  document.querySelectorAll("button.case-thumb").forEach((button) => {
+    const thumb = document.createElement("div");
+    [...button.attributes].forEach((attribute) => {
+      if (attribute.name === "type") return;
+      thumb.setAttribute(attribute.name, attribute.value);
+    });
+    thumb.setAttribute("role", "button");
+    thumb.setAttribute("tabindex", "0");
+    thumb.innerHTML = button.innerHTML;
+    button.replaceWith(thumb);
+  });
+
   const thumbs = [...document.querySelectorAll(".case-thumb")];
   if (!thumbs.length) return;
 
@@ -505,6 +609,10 @@ void main(void) {
   let dragStartY = 0;
   let dragStartScroll = 0;
   let isDragging = false;
+  let thumbTouch = null;
+  let blockLinkUntil = 0;
+  let ignoreBackdropClickUntil = 0;
+  let touchStartedOnThumb = null;
 
   const lightbox = document.createElement("div");
   lightbox.className = "lightbox";
@@ -546,7 +654,50 @@ void main(void) {
     counter.textContent = `${activeIndex + 1} / ${thumbs.length}`;
     lightbox.scrollTop = 0;
     lightbox.classList.add("is-open");
+    ignoreBackdropClickUntil = performance.now() + 650;
   };
+
+  const blockCompetingLinks = (event) => {
+    if (performance.now() > blockLinkUntil) return;
+    if (!event.target.closest?.("a[href]")) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+
+  document.addEventListener("click", blockCompetingLinks, { capture: true });
+
+  const openThumb = (event, index) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    event.currentTarget?.blur?.();
+    blockLinkUntil = performance.now() + 900;
+    show(index);
+  };
+
+  const openTouchThumb = (event, index) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    event.currentTarget?.blur?.();
+    blockLinkUntil = performance.now() + 1200;
+    show(index);
+  };
+
+  document.addEventListener("touchend", (event) => {
+    const touch = event.changedTouches?.[0];
+    if (!touch || lightbox.classList.contains("is-open")) return;
+    if (document.body.classList.contains("mobile-nav-open")) return;
+    if (event.target.closest?.(".site-nav, .mobile-menu-toggle, .site-header")) return;
+    const touchedThumb = document.elementsFromPoint(touch.clientX, touch.clientY)
+      .map((element) => element.closest?.(".case-thumb"))
+      .find(Boolean);
+    if (!touchedThumb) return;
+    const index = thumbs.indexOf(touchedThumb);
+    if (index < 0) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    blockLinkUntil = performance.now() + 1400;
+    show(index);
+  }, { capture: true, passive: false });
 
   image.addEventListener("load", () => {
     if (!lightbox.classList.contains("is-c4d")) return;
@@ -569,6 +720,11 @@ void main(void) {
   });
 
   lightbox.addEventListener("click", (event) => {
+    if (performance.now() < ignoreBackdropClickUntil) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (event.target === lightbox) close();
   });
 
@@ -601,6 +757,58 @@ void main(void) {
   });
 
   thumbs.forEach((thumb, index) => {
-    thumb.addEventListener("click", () => show(index));
+    thumb.addEventListener("touchstart", (event) => {
+      const touch = event.changedTouches?.[0];
+      if (!touch) return;
+      touchStartedOnThumb = {
+        index,
+        x: touch.clientX,
+        y: touch.clientY,
+        startedAt: performance.now()
+      };
+    }, { capture: true, passive: true });
+
+    thumb.addEventListener("touchend", (event) => {
+      const touch = event.changedTouches?.[0];
+      if (!touchStartedOnThumb || touchStartedOnThumb.index !== index || !touch) return;
+      const dx = Math.abs(touch.clientX - touchStartedOnThumb.x);
+      const dy = Math.abs(touch.clientY - touchStartedOnThumb.y);
+      const age = performance.now() - touchStartedOnThumb.startedAt;
+      touchStartedOnThumb = null;
+      if (dx > 18 || dy > 18 || age > 900) return;
+      openTouchThumb(event, index);
+    }, { capture: true, passive: false });
+
+    thumb.addEventListener("touchcancel", () => {
+      touchStartedOnThumb = null;
+    }, { capture: true });
+
+    thumb.addEventListener("pointerdown", (event) => {
+      thumbTouch = {
+        index,
+        x: event.clientX,
+        y: event.clientY,
+        startedAt: performance.now()
+      };
+    }, { capture: true });
+
+    thumb.addEventListener("pointerup", (event) => {
+      if (!thumbTouch || thumbTouch.index !== index) return;
+      const dx = Math.abs(event.clientX - thumbTouch.x);
+      const dy = Math.abs(event.clientY - thumbTouch.y);
+      const age = performance.now() - thumbTouch.startedAt;
+      thumbTouch = null;
+      if (dx > 18 || dy > 18 || age > 900) return;
+      openThumb(event, index);
+    }, { capture: true });
+
+    thumb.addEventListener("click", (event) => {
+      openThumb(event, index);
+    }, { capture: true });
+
+    thumb.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      openThumb(event, index);
+    });
   });
 })();
