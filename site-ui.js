@@ -33,16 +33,26 @@
     menuButton.innerHTML = "<span></span><span></span><span></span>";
     header.insertBefore(menuButton, nav);
 
+    const mobileViewport = window.matchMedia("(max-width: 760px)");
+    const syncMenuInteractivity = () => {
+      const hidden = mobileViewport.matches && !document.body.classList.contains("mobile-nav-open");
+      nav.inert = hidden;
+      if (hidden) nav.setAttribute("aria-hidden", "true");
+      else nav.removeAttribute("aria-hidden");
+    };
+
     const closeMenu = () => {
       document.body.classList.remove("mobile-nav-open");
       menuButton.setAttribute("aria-expanded", "false");
       menuButton.setAttribute("aria-label", "Open menu");
+      syncMenuInteractivity();
     };
 
     const openMenu = () => {
       document.body.classList.add("mobile-nav-open");
       menuButton.setAttribute("aria-expanded", "true");
       menuButton.setAttribute("aria-label", "Close menu");
+      syncMenuInteractivity();
     };
 
     menuButton.addEventListener("click", () => {
@@ -68,64 +78,13 @@
     });
 
     window.addEventListener("resize", () => {
-      if (window.innerWidth > 760) closeMenu();
+      if (!mobileViewport.matches) closeMenu();
+      syncMenuInteractivity();
     }, { passive: true });
+    syncMenuInteractivity();
   };
 
   initMobileNavigation();
-
-  const initMobileTapGuard = () => {
-    const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
-    if (!coarsePointer) return;
-
-    let tapIntent = null;
-
-    const readIntent = (event) => {
-      const elements = document.elementsFromPoint(event.clientX, event.clientY);
-      const anchor = elements.map((element) => element.closest?.("a[href]")).find(Boolean);
-      const workItem = elements.map((element) => element.closest?.(".work-item")).find(Boolean);
-      const card = elements.map((element) => element.closest?.(".case-card")).find(Boolean);
-      const navLink = elements.map((element) => element.closest?.(".site-nav a[href]")).find(Boolean);
-      const stableAnchor = workItem?.querySelector(".cover-link[href], .work-copy a[href]")
-        || card
-        || navLink
-        || anchor;
-
-      tapIntent = stableAnchor?.href ? {
-        href: stableAnchor.href,
-        startedAt: performance.now(),
-        x: event.clientX,
-        y: event.clientY
-      } : null;
-    };
-
-    const useIntent = (event) => {
-      if (!tapIntent) return;
-      const age = performance.now() - tapIntent.startedAt;
-      const dx = Math.abs(event.clientX - tapIntent.x);
-      const dy = Math.abs(event.clientY - tapIntent.y);
-      if (age > 900 || dx > 18 || dy > 18) {
-        tapIntent = null;
-        return;
-      }
-
-      const clickedAnchor = event.target.closest?.("a[href]");
-      if (!clickedAnchor) return;
-
-      const intendedHref = tapIntent.href;
-      tapIntent = null;
-      if (clickedAnchor.href === intendedHref) return;
-
-      event.preventDefault();
-      event.stopPropagation();
-      window.location.href = intendedHref;
-    };
-
-    document.addEventListener("pointerdown", readIntent, { capture: true, passive: true });
-    document.addEventListener("click", useIntent, { capture: true });
-  };
-
-  initMobileTapGuard();
 
   const cursorField = document.querySelector(".cursor-field span");
   if (cursorField) {
@@ -169,14 +128,6 @@
     };
     settleWorkCards();
   }
-
-  document.querySelectorAll(".nav-dropdown").forEach((dropdown) => {
-    dropdown.addEventListener("pointermove", (event) => {
-      const rect = dropdown.getBoundingClientRect();
-      dropdown.style.setProperty("--nav-radar-x", `${event.clientX - rect.left}px`);
-      dropdown.style.setProperty("--nav-radar-y", `${event.clientY - rect.top}px`);
-    }, { passive: true });
-  });
 
   const initMotionShaderHero = () => {
     const canvas = document.querySelector("#motionShaderHero");
@@ -609,7 +560,6 @@ void main(void) {
   let dragStartY = 0;
   let dragStartScroll = 0;
   let isDragging = false;
-  let thumbTouch = null;
   let blockLinkUntil = 0;
   let ignoreBackdropClickUntil = 0;
   let touchStartedOnThumb = null;
@@ -681,23 +631,6 @@ void main(void) {
     blockLinkUntil = performance.now() + 1200;
     show(index);
   };
-
-  document.addEventListener("touchend", (event) => {
-    const touch = event.changedTouches?.[0];
-    if (!touch || lightbox.classList.contains("is-open")) return;
-    if (document.body.classList.contains("mobile-nav-open")) return;
-    if (event.target.closest?.(".site-nav, .mobile-menu-toggle, .site-header")) return;
-    const touchedThumb = document.elementsFromPoint(touch.clientX, touch.clientY)
-      .map((element) => element.closest?.(".case-thumb"))
-      .find(Boolean);
-    if (!touchedThumb) return;
-    const index = thumbs.indexOf(touchedThumb);
-    if (index < 0) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    blockLinkUntil = performance.now() + 1400;
-    show(index);
-  }, { capture: true, passive: false });
 
   image.addEventListener("load", () => {
     if (!lightbox.classList.contains("is-c4d")) return;
@@ -783,26 +716,12 @@ void main(void) {
       touchStartedOnThumb = null;
     }, { capture: true });
 
-    thumb.addEventListener("pointerdown", (event) => {
-      thumbTouch = {
-        index,
-        x: event.clientX,
-        y: event.clientY,
-        startedAt: performance.now()
-      };
-    }, { capture: true });
-
-    thumb.addEventListener("pointerup", (event) => {
-      if (!thumbTouch || thumbTouch.index !== index) return;
-      const dx = Math.abs(event.clientX - thumbTouch.x);
-      const dy = Math.abs(event.clientY - thumbTouch.y);
-      const age = performance.now() - thumbTouch.startedAt;
-      thumbTouch = null;
-      if (dx > 18 || dy > 18 || age > 900) return;
-      openThumb(event, index);
-    }, { capture: true });
-
     thumb.addEventListener("click", (event) => {
+      if (performance.now() < blockLinkUntil) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
       openThumb(event, index);
     }, { capture: true });
 

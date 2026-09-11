@@ -283,10 +283,7 @@ nav {
   padding: 12px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 8px;
-  background:
-    radial-gradient(circle at var(--nav-radar-x, 20%) var(--nav-radar-y, 20%), rgba(5, 250, 5, 0.22), transparent 22%),
-    repeating-radial-gradient(circle at var(--nav-radar-x, 20%) var(--nav-radar-y, 20%), transparent 0 22px, rgba(5, 250, 5, 0.08) 23px 24px),
-    rgba(3, 3, 6, 0.9);
+  background: rgba(3, 3, 6, 0.92);
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.42);
   backdrop-filter: blur(18px);
   opacity: 0;
@@ -2469,6 +2466,16 @@ h1 span {
     pointer-events: none;
     transform: translateY(-8px);
     transition: opacity 180ms ease, transform 180ms ease;
+  }
+
+  /* Closed mobile menus must not expose interactive descendants. */
+  body:not(.mobile-nav-open) .site-nav {
+    visibility: hidden;
+  }
+
+  body:not(.mobile-nav-open) .site-nav,
+  body:not(.mobile-nav-open) .site-nav * {
+    pointer-events: none !important;
   }
 
   .mobile-nav-open .site-nav {
